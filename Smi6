@@ -1,0 +1,136 @@
+---====== Load Spawner & Utilities ======---
+
+-- Tải Spawner V2
+local Spawner = loadstring(game:HttpGet("https://raw.githubusercontent.com/RegularVynixu/DOORS-Entity-Spawner-V2/main/init.luau"))()
+-- Tải Tiện ích Trao Achievement
+local CustomAchievement = loadstring(game:HttpGet("https://raw.githubusercontent.com/RegularVynixu/Utilities/main/Doors/Custom%20Achievements/Source.lua"))()
+
+-- Biến cờ để đảm bảo achievement chỉ được trao MỘT LẦN duy nhất trong một lượt xuất hiện.
+local achievementGivenThisSpawn = false
+
+-- Hàm hiển thị Achievement gọn gàng
+local function giveSmilerAchievement()
+    -- Nếu đã trao rồi thì bỏ qua không trao lại nữa
+    if achievementGivenThisSpawn then return end
+
+	CustomAchievement({
+		Title = "smiler Experience",
+		Desc = "how.",
+		Reason = "smiler.",
+		Image = "rbxassetid://112619477703584" -- Giữ hình ảnh custom của bạn
+	})
+    
+    -- Đánh dấu đã trao
+    achievementGivenThisSpawn = true
+end
+
+---====== Create entity ======---
+
+local entity = Spawner:Create({
+	Entity = {
+		Name = "Smiler",
+		Asset = "rbxassetid://12035708567", -- Model ID giữ nguyên
+		HeightOffset = 0
+	},
+	Lights = {
+		Flicker = {
+			Enabled = true,
+			Duration = 6 -- Đèn phòng vẫn chớp 6s khi xuất hiện
+		},
+		Shatter = true,
+		Repair = false
+	},
+	Earthquake = {
+		Enabled = false -- VẪN GIỮ LÀ FALSE
+	},
+	CameraShake = {
+		Enabled = true, -- ĐÃ BẬT FX RUNG CAMERA KHI ENTITY ĐẾN GẦN
+		Range = 100, -- Phạm vi ảnh hưởng
+		Values = {1.5, 20, 0.1, 1} -- Cấu hình độ rung (Magnitude, Roughness, FadeIn, FadeOut)
+	},
+	Movement = {
+		Speed = 188, -- Tốc độ 188
+		Delay = 2,
+		Reversed = false
+	},
+	Rebounding = {
+		Enabled = true,
+		Type = "Ambush",
+		Min = 7, -- Entity đi 7 lần
+		Max = 7,
+		Delay = 2
+	},
+	Damage = {
+		Enabled = true,
+		Range = 40,
+		Amount = 125 -- Sát thương đủ chết người
+	},
+	Crucifixion = {
+		Enabled = true,
+		Range = 40,
+		Resist = false,
+		Break = true
+	},
+	Death = {
+		Type = "Guiding", -- Guiding Light
+		Hints = {"You died to Smiler...", "Hide quick, it comes back seven times!", "Go. Here"}, -- Gợi ý gốc của bạn
+		Cause = "Smiler"
+	}
+})
+
+---====== Debug & Custom Callbacks ======---
+
+-- KHÔI PHỤC callback này ĐỂ TRAO ACHIEVEMENT KHI CHẾT.
+-- Callback này diễn ra ngay khi người chơi chịu sát thương kết liễu.
+entity:SetCallback("OnDamagePlayer", function(newHealth: number)
+	if newHealth <= 0 then
+		print("Smiler has killed the player. Giving death achievement...")
+		giveSmilerAchievement() -- NHẬN ACHIEVEMENT KHI CHẾT
+
+		--[[
+		  TUYỆT ĐỐI KHÔNG CÓ playJumpscare() Ở ĐÂY.
+		  Màn hình chỉ hiển thị rung camera mặc định và Guiding Light.
+		]]--
+	end
+end)
+
+-- CALLBACK: KHI VƯỢT QUA THÀNH CÔNG (Entity biến mất).
+entity:SetCallback("OnDespawned", function()
+    print("Smiler has despawned")
+    
+    -- Kiểm tra nếu người chơi vẫn còn sống để trao Achievement Vượt Qua
+    local LocalPlayer = game.Players.LocalPlayer
+    if LocalPlayer and LocalPlayer.Character then
+        local humanoid = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        if humanoid and humanoid.Health > 0 then
+            print("Player survived. Giving survival achievement...")
+            giveSmilerAchievement() -- NHẬN ACHIEVEMENT KHI SỐNG SÓT
+        else
+            print("Player died earlier. No survival achievement.")
+        end
+    end
+end)
+
+-- Đặt lại biến cờ khi entity mới xuất hiện (để có thể trao lại achievement lượt sau)
+entity:SetCallback("OnSpawned", function()
+    achievementGivenThisSpawn = false
+    print("Smiler spawned. Ready to track achievement again.")
+    
+    -- Thêm ánh sáng màu đỏ vào Entity
+    local model = entity.Model
+    if model then
+        local rootPart = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart")
+        if rootPart then
+            local redLight = Instance.new("PointLight")
+            redLight.Name = "SmilerRedLight"
+            redLight.Color = Color3.fromRGB(255, 0, 0)
+            redLight.Range = 20
+            redLight.Brightness = 5
+            redLight.Parent = rootPart
+        end
+    end
+end)
+
+---====== Run entity ======---
+
+entity:Run(true)
